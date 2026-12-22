@@ -23,19 +23,44 @@ async function copy(text){
 }
 
 const groupOf=name=>{const i=name.indexOf(" - ");return i<0?name:name.slice(0,i)};
+const shortName=name=>{const i=name.indexOf(" - ");return i<0?name:name.slice(i+3)};
 const groups=new Map(DB.rallies.map(([k,label])=>["rally:"+k,{label,ns:[]}]));
 const addTo=(key,label,n)=>{if(!groups.has(key))groups.set(key,{label,ns:[]});groups.get(key).ns.push(n)};
+
+const CHAPTERS=[["japan","Rallies in Japan"],["intl","International"],["pref","Poké Lids nach Präfektur"]];
+const INTERNATIONAL=new Set(["apac","mexico"]);
+const chapterOf=r=>r==="lid"?"pref":INTERNATIONAL.has(r)?"intl":"japan";
+
+const CK="coords-collapsed-v1";
+let collapsed=new Set();
+try{collapsed=new Set(JSON.parse(localStorage.getItem(CK)||"[]"))}catch(e){}
+const saveCollapsed=()=>{try{localStorage.setItem(CK,JSON.stringify([...collapsed]))}catch(e){}};
+
+const sections=new Map();
+function sectionFor(key,label,chapter){
+  if(sections.has(key))return sections.get(key);
+  const el=document.createElement("section");el.className="grp";
+  el.innerHTML='<h3><button class="gh" type="button"><span class="chev" aria-hidden="true"></span><span class="gn">'+esc(label)+'</span><span class="gc"></span><span class="gp" aria-hidden="true"><span></span></span></button></h3><ul></ul>';
+  const head=el.querySelector(".gh");
+  head.addEventListener("click",()=>{collapsed.has(key)?collapsed.delete(key):collapsed.add(key);saveCollapsed();render()});
+  const section={key,chapter,el,head,list:el.querySelector("ul"),ns:[]};
+  sections.set(key,section);
+  return section;
+}
 
 DATA.forEach(([n,name,lat,lng,r])=>{
   const li=document.createElement("li");
   li.keys=["rally:"+r];
   if(r==="lid")li.keys.push("pref:"+groupOf(name));
   li.keys.forEach(k=>addTo(k,k.slice(5),n));
+  const key=li.keys[li.keys.length-1];
+  const section=sectionFor(key,groups.get(key).label,chapterOf(r));
+  section.ns.push(n);
   li.dataset.n=n;
   li.dataset.s=(pad(n)+" "+name).toLowerCase();
-  if(name.startsWith("Pokémon Center"))li.className="pc";
-  li.innerHTML='<input type="checkbox" aria-label="abhaken"><div class="tx"><div class="nm"><i>'+pad(n)+'</i>'+esc(name)+'</div><div class="co">'+lat+', '+lng+'</div></div><button>Copy</button><a class="go" target="_blank" rel="noopener">Open</a>';
+  li.innerHTML='<input type="checkbox"><div class="tx"><div class="nm"><i>'+pad(n)+'</i>'+esc(shortName(name))+'</div><div class="co">'+lat+', '+lng+'</div></div><button class="cp" type="button">Copy</button><a class="go" target="_blank" rel="noopener">Open</a>';
   const cb=li.querySelector("input"),btn=li.querySelector("button"),go=li.querySelector("a.go");
+  cb.setAttribute("aria-label",name+" abhaken");
   go.addEventListener("click",e=>{e.stopPropagation();set(n,true)});
   go.href="pokemongo://?lat="+lat+"&lng="+lng;
   cb.addEventListener("click",e=>{e.stopPropagation();set(n,cb.checked)});
@@ -47,7 +72,14 @@ DATA.forEach(([n,name,lat,lng,r])=>{
   };
   btn.addEventListener("click",doCopy);
   li.addEventListener("click",doCopy);
-  list.appendChild(li);
+  section.list.appendChild(li);
+});
+
+CHAPTERS.forEach(([id,title])=>{
+  const chapter=document.createElement("div");chapter.className="chapter";
+  chapter.innerHTML="<h2>"+title+"</h2>";
+  sections.forEach(s=>{if(s.chapter===id)chapter.appendChild(s.el)});
+  list.appendChild(chapter);
 });
 
 const header=document.querySelector("header");
@@ -60,10 +92,12 @@ function flashLabel(btn,text,ms=1400){
 }
 const GK="coords-group-v2";
 const opts=new Map();
-const ogRally=document.createElement("optgroup"),ogPref=document.createElement("optgroup");
-ogRally.label="Stamp Rallies";ogPref.label="Poké Lids nach Präfektur";
-groups.forEach((G,k)=>{const o=document.createElement("option");o.value=k;opts.set(k,o);(k.startsWith("rally:")?ogRally:ogPref).appendChild(o)});
-$("g").append(ogRally,ogPref);
+const optGroups=new Map(CHAPTERS.map(([id,title])=>{const og=document.createElement("optgroup");og.label=title;return[id,og]}));
+groups.forEach((G,k)=>{
+  const o=document.createElement("option");o.value=k;opts.set(k,o);
+  optGroups.get(k.startsWith("pref:")?"pref":k==="rally:lid"?"pref":chapterOf(k.slice(6))).appendChild(o);
+});
+$("g").append(...optGroups.values());
 try{const s=localStorage.getItem(GK);if(s&&groups.has(s))$("g").value=s}catch(e){}
 let gArmed=false;
 function setMany(ns,v){
@@ -77,14 +111,30 @@ function set(n,v){
 function render(){
   const q=$("q").value.trim().toLowerCase(),f=$("f").value,g=$("g").value;
   let shown=0;
+  const forceOpen=q!==""||g!=="";
   list.querySelectorAll("li").forEach(li=>{
     const n=+li.dataset.n,d=done.has(n);
     li.classList.toggle("done",d);
     li.querySelector("input").checked=d;
     const vis=(!g||li.keys.includes(g))&&(!q||li.dataset.s.includes(q))&&(f==="all"||(f==="done")===d);
-    li.style.display=vis?"":"none";
+    li.hidden=!vis;
     if(vis)shown++;
   });
+  sections.forEach(s=>{
+    const cnt=s.ns.filter(n=>done.has(n)).length;
+    const open=forceOpen||!collapsed.has(s.key);
+    s.el.hidden=!s.list.querySelector("li:not([hidden])");
+    s.el.classList.toggle("complete",cnt===s.ns.length);
+    s.list.hidden=!open;
+    s.head.setAttribute("aria-expanded",open);
+    s.head.disabled=forceOpen;
+    s.head.querySelector(".gc").textContent=(cnt===s.ns.length?"✓ ":"")+cnt+"/"+s.ns.length;
+    s.head.querySelector(".gp span").style.width=(cnt/s.ns.length*100)+"%";
+  });
+  list.querySelectorAll(".chapter").forEach(c=>{c.hidden=!c.querySelector("section:not([hidden])")});
+  const allCollapsed=[...sections.keys()].every(k=>collapsed.has(k));
+  $("fold").textContent=allCollapsed?"Alle aufklappen":"Alle zuklappen";
+  $("fold").disabled=forceOpen;
   const doneIn=ns=>ns.filter(n=>done.has(n)).length;
   groups.forEach((G,k)=>{opts.get(k).textContent=G.label+" ("+doneIn(G.ns)+"/"+G.ns.length+")"});
   const total=g?groups.get(g).ns.length:DATA.length,cnt=g?doneIn(groups.get(g).ns):done.size;
@@ -96,7 +146,12 @@ function render(){
   $("count").textContent=cnt+" / "+total;
   $("fill").style.width=(cnt/total*100)+"%";
   let e=document.getElementById("empty");
-  if(!shown&&!e){e=document.createElement("div");e.id="empty";e.className="empty";e.textContent="Nix gefunden.";list.after(e)}
+  if(!shown&&!e){
+    e=document.createElement("div");e.id="empty";e.className="empty";
+    e.innerHTML='<p>Nix gefunden.</p><button type="button">Filter zurücksetzen</button>';
+    e.querySelector("button").addEventListener("click",()=>{$("q").value="";$("f").value="all";$("g").value="";$("g").dispatchEvent(new Event("change"))});
+    list.after(e);
+  }
   else if(shown&&e)e.remove();
 }
 $("q").addEventListener("input",render);
@@ -109,15 +164,23 @@ $("gall").addEventListener("click",()=>{
   gArmed=false;setMany(ns,false);
 });
 $("nxt").addEventListener("click",function(){
-  const open=[...list.querySelectorAll("li")].filter(li=>li.style.display!=="none"&&!li.classList.contains("done"));
+  const open=[...list.querySelectorAll("li:not([hidden]):not(.done)")];
   if(!open.length)return flashLabel(this,"Nichts offen");
   const edge=header.getBoundingClientRect().bottom+10;
-  const next=open.find(li=>li.getBoundingClientRect().top>edge)||open[0];
+  const sectionOf=li=>sections.get(li.keys[li.keys.length-1]);
+  const top=li=>(li.closest("ul").hidden?sectionOf(li).el:li).getBoundingClientRect().top;
+  const next=open.find(li=>top(li)>edge+48)||open[0];
+  if(next.closest("ul").hidden){collapsed.delete(sectionOf(next).key);saveCollapsed();render()}
   next.scrollIntoView({block:"start"});
   next.classList.remove("flash");void next.offsetWidth;next.classList.add("flash");
   next.addEventListener("animationend",()=>next.classList.remove("flash"),{once:true});
 });
 $("g").addEventListener("change",()=>{gArmed=false;try{localStorage.setItem(GK,$("g").value)}catch(e){}render();scrollTo(0,0)});
+$("fold").addEventListener("click",()=>{
+  const allCollapsed=[...sections.keys()].every(k=>collapsed.has(k));
+  collapsed=new Set(allCollapsed?[]:sections.keys());
+  saveCollapsed();render();scrollTo(0,0);
+});
 let armed=false;
 $("reset").addEventListener("click",function(){
   if(!armed){armed=true;this.textContent="Sicher? Nochmal tippen";setTimeout(()=>{armed=false;this.textContent="Alles zurücksetzen"},2500);return}

@@ -8,7 +8,8 @@
 ["shinagawa", "Tokyo Shinagawa-Rally"],
 ["suita", "Suita-Rally (Osaka)"],
 ["nagasaki", "Nagasaki-City-Rally"],
-["apac", "PokéXciting! APAC-Rally"]
+["apac", "PokéXciting! APAC-Rally"],
+["mexico", "Mexico City Hawlucha-Rally"]
 ],
 "spots":[
 [1, "Okinawa - Ishigaki", "24.337418", "124.156947", "lid"],
@@ -542,6 +543,14 @@
 [529, "PokéXciting - Kuala Lumpur — KLCC Park, in front of the Esplanade", "3.1567643", "101.7126905", "apac"],
 [530, "PokéXciting - Taipei — Xiangti Boulevard, Xinyi", "25.0374640", "121.5669840", "apac"],
 [531, "PokéXciting - Singapore — Changi Airport T3 Departure Hall", "1.3557660", "103.9868970", "apac"],
-[532, "PokéXciting - Manila — SM Mall of Asia, MOA Sky", "14.5353013", "120.9823566", "apac"]
+[532, "PokéXciting - Manila — SM Mall of Asia, MOA Sky", "14.5353013", "120.9823566", "apac"],
+[533, "Hawlucha Mexico City - Palacio de Bellas Artes", "19.43528", "-99.14139", "mexico"],
+[534, "Hawlucha Mexico City - Palacio Nacional", "19.42616", "-99.12533", "mexico"],
+[535, "Hawlucha Mexico City - Columna El Paraguas (Museo de Antropología)", "19.426003", "-99.186279", "mexico"],
+[536, "Hawlucha Mexico City - Diana Cazadora", "19.425188", "-99.171623", "mexico"],
+[537, "Hawlucha Mexico City - Fuente de los Coyotes (Coyoacán)", "19.349159", "-99.163480", "mexico"],
+[538, "Hawlucha Mexico City - Aztlán 360", "19.415792", "-99.196211", "mexico"],
+[539, "Hawlucha Mexico City - Reloj y Fuente de Parque Hundido", "19.378056", "-99.178886", "mexico"],
+[540, "Hawlucha Mexico City - Museo Soumaya", "19.440700", "-99.204600", "mexico"]
 ]
 }
