@@ -30,7 +30,7 @@ jobs:
           cp index.html app.js style.css base.css data.json sw.js manifest.webmanifest site/
           cp -r icons site/
 
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: site
 
