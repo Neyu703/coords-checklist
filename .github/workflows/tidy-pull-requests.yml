@@ -1,0 +1,113 @@
+name: Tidy GitHub texts
+
+# The cloud's GitHub access appends a footer to issue, pull request and comment texts on every save.
+# This removes it again. Edits made with GITHUB_TOKEN start no new run, so this cannot loop.
+on:
+  # Not pull_request_target: GitHub blocks it in public repositories. Own branches get a write token this way too.
+  pull_request:
+    types: [opened, edited, reopened, closed]
+  issues:
+    types: [opened, edited, reopened, closed]
+  issue_comment:
+    types: [created, edited]
+  pull_request_review_comment:
+    types: [created, edited]
+  workflow_dispatch:
+
+permissions:
+  issues: write
+  pull-requests: write
+
+concurrency:
+  # One group per text, so that a run for a comment never cancels the one for its issue
+  group: tidy-${{ github.event.comment.id || github.event.issue.number || github.event.pull_request.number || 'all' }}
+
+jobs:
+  tidy:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.comment.user.login || github.event.issue.user.login || github.event.pull_request.user.login) == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # No checkout: nothing from an issue or pull request is ever run, its text is only read through the API.
+      - name: Remove footer lines
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+          COMMENT: ${{ github.event.comment.id }}
+        run: |
+          cat > "$RUNNER_TEMP/tidy.mjs" <<'SCRIPT'
+          const { GITHUB_API_URL, GITHUB_REPOSITORY, GITHUB_REPOSITORY_OWNER, GITHUB_TOKEN } = process.env;
+          const { EVENT, NUMBER, COMMENT } = process.env;
+
+          // Whole lines only, so a text about the tool itself keeps its content.
+          const FOOTER =
+            /^\s*(?:<!-- claude-projects-attribution:.*-->|_Requested by .*project thread\].*|[\W_]*Generated (?:by|with) \[Claude Code\]\(https:\/\/claude\.(?:ai|com)\/[^)]*\)_?|https:\/\/claude\.ai\/code\/\S+|Co-Authored-By:\s*Claude.*<noreply@anthropic\.com>|Claude-Session:.*)\s*$/i;
+
+          const tidy = (text) => {
+            const kept = [];
+            let removed = false;
+            for (const line of text.replaceAll('\r\n', '\n').split('\n')) {
+              if (!FOOTER.test(line)) {
+                kept.push(line);
+                continue;
+              }
+              removed = true;
+              // The rule above the footer goes with it.
+              const last = kept.findLastIndex((entry) => entry.trim());
+              if (/Generated/i.test(line) && last >= 0 && kept[last].trim() === '---') kept.length = last;
+            }
+            if (!removed) return text;
+            return kept.join('\n').replace(/\n{3,}/g, '\n\n').replace(/^\n+|\n+$/g, '');
+          };
+
+          const api = async (path, init = {}) => {
+            const response = await fetch(`${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/${path}`, {
+              ...init,
+              headers: { authorization: `Bearer ${GITHUB_TOKEN}`, accept: 'application/vnd.github+json' },
+            });
+            if (!response.ok) throw new Error(`${path}: ${response.status} ${await response.text()}`);
+            return response.json();
+          };
+
+          const all = async (path) => {
+            const items = [];
+            for (let page = 1, count = 100; count === 100; page += 1) {
+              const batch = await api(`${path}${path.includes('?') ? '&' : '?'}per_page=100&page=${page}`);
+              count = batch.length;
+              items.push(...batch);
+            }
+            return items;
+          };
+
+          const clean = async (path, { body, user }, method = 'PATCH') => {
+            if (user?.login !== GITHUB_REPOSITORY_OWNER) return;
+            const next = tidy(body ?? '');
+            if (next === (body ?? '')) return;
+            await api(path, { method, body: JSON.stringify({ body: next }) });
+            console.log(`tidied ${path}`);
+          };
+
+          // Pull requests are issues too, so the issue path covers the text of both.
+          const COMMENTS = { issue_comment: 'issues/comments', pull_request_review_comment: 'pulls/comments' };
+          if (EVENT in COMMENTS) {
+            const path = `${COMMENTS[EVENT]}/${COMMENT}`;
+            await clean(path, await api(path));
+          } else if (NUMBER) {
+            await clean(`issues/${NUMBER}`, await api(`issues/${NUMBER}`));
+          } else {
+            const issues = await all('issues?state=all');
+            for (const issue of issues) await clean(`issues/${issue.number}`, issue);
+            for (const base of Object.values(COMMENTS)) {
+              for (const comment of await all(base)) await clean(`${base}/${comment.id}`, comment);
+            }
+            for (const { number } of issues.filter((issue) => issue.pull_request)) {
+              for (const review of await all(`pulls/${number}/reviews`)) {
+                if (review.body) await clean(`pulls/${number}/reviews/${review.id}`, review, 'PUT');
+              }
+            }
+          }
+          SCRIPT
+          node "$RUNNER_TEMP/tidy.mjs"

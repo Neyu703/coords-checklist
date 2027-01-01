@@ -9,13 +9,13 @@ importers:
   .:
     devDependencies:
       '@neyu703/react-lib':
-        specifier: github:Neyu703/React-Lib#d526d9928257e058541a4618d487200f988a3e9e
-        version: git+https://github.com/Neyu703/react-lib.git#d526d9928257e058541a4618d487200f988a3e9e(@reduxjs/toolkit@2.15.0(react-redux@9.3.1(react@19.3.1)(redux@5.0.1))(react@19.3.1))(react-redux@9.3.1(react@19.3.1)(redux@5.0.1))(react@19.3.1)
+        specifier: github:Neyu703/React-Lib#d162621e3aefa38df2a4963387e660d49a53c7bf
+        version: https://codeload.github.com/Neyu703/React-Lib/tar.gz/d162621e3aefa38df2a4963387e660d49a53c7bf(@reduxjs/toolkit@2.15.0(react-redux@9.3.1(react@19.3.1)(redux@5.0.1))(react@19.3.1))(react-redux@9.3.1(react@19.3.1)(redux@5.0.1))(react@19.3.1)
 
 packages:
 
-  '@neyu703/react-lib@git+https://github.com/Neyu703/react-lib.git#d526d9928257e058541a4618d487200f988a3e9e':
-    resolution: {commit: d526d9928257e058541a4618d487200f988a3e9e, repo: https://github.com/Neyu703/react-lib.git, type: git}
+  '@neyu703/react-lib@https://codeload.github.com/Neyu703/React-Lib/tar.gz/d162621e3aefa38df2a4963387e660d49a53c7bf':
+    resolution: {tarball: https://codeload.github.com/Neyu703/React-Lib/tar.gz/d162621e3aefa38df2a4963387e660d49a53c7bf}
     version: 0.13.0
     peerDependencies:
       '@reduxjs/toolkit': ^2.0.0
@@ -92,7 +92,7 @@ packages:
 
 snapshots:
 
-  '@neyu703/react-lib@git+https://github.com/Neyu703/react-lib.git#d526d9928257e058541a4618d487200f988a3e9e(@reduxjs/toolkit@2.15.0(react-redux@9.3.1(react@19.3.1)(redux@5.0.1))(react@19.3.1))(react-redux@9.3.1(react@19.3.1)(redux@5.0.1))(react@19.3.1)':
+  '@neyu703/react-lib@https://codeload.github.com/Neyu703/React-Lib/tar.gz/d162621e3aefa38df2a4963387e660d49a53c7bf(@reduxjs/toolkit@2.15.0(react-redux@9.3.1(react@19.3.1)(redux@5.0.1))(react@19.3.1))(react-redux@9.3.1(react@19.3.1)(redux@5.0.1))(react@19.3.1)':
     dependencies:
       '@reduxjs/toolkit': 2.15.0(react-redux@9.3.1(react@19.3.1)(redux@5.0.1))(react@19.3.1)
       react: 19.3.1
